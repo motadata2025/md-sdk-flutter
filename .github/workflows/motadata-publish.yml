@@ -1,29 +1,42 @@
 name: motadata-publish
 
 # Publishes the shipping packages to pub.dev. PHASE 3 ONLY.
-# Auth is pub.dev automated publishing via GitHub OIDC (no stored token):
-#   - the package must exist on pub.dev with this repo set as a trusted publisher, and
-#   - a pub.dev verified publisher (verified against motadata.com).
-# dry_run (default true) runs `flutter pub publish --dry-run` — safe, no credentials needed.
+#
+# Auth is pub.dev automated publishing via GitHub OIDC (no stored token). pub.dev trusts this
+# repo only when the publish run's OIDC ref matches the TAG PATTERN configured on the package's
+# pub.dev Admin -> Automated publishing page. So:
+#
+#   REAL PUBLISH  = push a package-scoped git tag  ->  this workflow runs on refs/tags/<tag>  ->
+#                   `flutter pub publish --force` exchanges the OIDC token, pub.dev accepts it
+#                   because the ref matches the tag pattern.  Tag format (MANDATORY):
+#                     motadata_flutter_plugin-v<version>          e.g. motadata_flutter_plugin-v1.0.0
+#                     motadata_tracking_http_client-v<version>    e.g. motadata_tracking_http_client-v1.0.0
+#                   pub.dev tag pattern to configure per package: "<package>-v{{version}}".
+#
+#   DRY RUN       = workflow_dispatch -> `flutter pub publish --dry-run`. Validates the package
+#                   with NO credentials and NO upload; safe to run any time, from a branch.
+#
+# A workflow_dispatch run can ONLY dry-run on purpose: pub.dev tag-based trust would reject a
+# real publish whose ref is a branch, so real publishes must come from a matching tag.
 # Package dirs are motadata_* (renamed in Phase 1).
 
 on:
+  push:
+    tags:
+      - 'motadata_flutter_plugin-v*'
+      - 'motadata_tracking_http_client-v*'
   workflow_dispatch:
     inputs:
       package:
-        description: Which package to publish
+        description: Which package to dry-run validate
         type: choice
         default: motadata_flutter_plugin
         options:
           - motadata_flutter_plugin
           - motadata_tracking_http_client
-      dry_run:
-        description: Dry run only (no real publish)
-        type: boolean
-        default: true
 
 permissions:
-  id-token: write   # required for pub.dev OIDC on a real publish
+  id-token: write   # required for pub.dev OIDC on a real (tag-triggered) publish
   contents: read
 
 jobs:
@@ -32,21 +45,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Resolve package + mode from trigger
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"      # e.g. motadata_flutter_plugin-v1.0.0
+            pkg="${tag%-v*}"              # strip trailing -v<version>  -> motadata_flutter_plugin
+            ver="${tag##*-v}"             # keep the <version>          -> 1.0.0
+            echo "package=$pkg" >> "$GITHUB_OUTPUT"
+            echo "version=$ver" >> "$GITHUB_OUTPUT"
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+            echo "Real publish from tag '$tag': package=$pkg version=$ver"
+          else
+            echo "package=${{ inputs.package }}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+            echo "Dry-run validate: package=${{ inputs.package }}"
+          fi
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.44.7
           channel: stable
 
+      - name: Verify tag version matches pubspec (real publish only)
+        if: ${{ steps.resolve.outputs.dry_run == 'false' }}
+        working-directory: packages/${{ steps.resolve.outputs.package }}
+        run: |
+          pubver=$(grep -E '^version:' pubspec.yaml | head -n1 | awk '{print $2}')
+          if [ "$pubver" != "${{ steps.resolve.outputs.version }}" ]; then
+            echo "::error::Tag version '${{ steps.resolve.outputs.version }}' != pubspec version '$pubver'. Fix the tag or the pubspec."
+            exit 1
+          fi
+          echo "Version match: tag and pubspec both $pubver"
+
       - name: pub get
-        working-directory: packages/${{ inputs.package }}
+        working-directory: packages/${{ steps.resolve.outputs.package }}
         run: flutter pub get
 
       - name: dry-run publish
-        if: ${{ inputs.dry_run }}
-        working-directory: packages/${{ inputs.package }}
+        if: ${{ steps.resolve.outputs.dry_run == 'true' }}
+        working-directory: packages/${{ steps.resolve.outputs.package }}
         run: flutter pub publish --dry-run
 
-      - name: real publish (pub.dev OIDC)
-        if: ${{ !inputs.dry_run }}
-        working-directory: packages/${{ inputs.package }}
+      - name: real publish (pub.dev OIDC, tag-triggered)
+        if: ${{ steps.resolve.outputs.dry_run == 'false' }}
+        working-directory: packages/${{ steps.resolve.outputs.package }}
         run: flutter pub publish --force
