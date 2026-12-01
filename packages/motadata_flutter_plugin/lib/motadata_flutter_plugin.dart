@@ -31,10 +31,10 @@ enum CoreLoggerLevel { debug, warn, error, critical }
 
 /// A singleton for the Motadata SDK.
 ///
-/// Once initialized, individual features can be access through the [logs]
-/// and [rum] member variables. If a feature is disabled (either
-/// because they were not configured or the SDK has not been initialized) the
-/// member variables will default to `null`
+/// Once initialized, individual features can be accessed through the [rum]
+/// member variable. If a feature is disabled (either because it was not
+/// configured or the SDK has not been initialized) the member variable will
+/// default to `null`
 class MotadataSdk {
   static MotadataSdkPlatform get _platform {
     return MotadataSdkPlatform.instance;

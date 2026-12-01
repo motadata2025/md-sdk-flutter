@@ -110,15 +110,6 @@ enum TraceContextInjection {
   sampled,
 }
 
-/// Which storage strategy to use when persisting sessions on Web.
-enum WebSessionPersistence {
-  /// Use cookies to persist sessions.
-  cookie,
-
-  /// Use local storge to persist sessions.
-  localStorage,
-}
-
 class MotadataConfiguration {
   // Either a RUM client token (generated for the RUM Application) or a regular
   // client token for Logging and APM. Obtained on the Motadata website.
@@ -148,35 +139,6 @@ class MotadataConfiguration {
 
   /// Sets the level of batch processing
   BatchProcessingLevel? batchProcessingLevel;
-
-  /// [Web Only] Which storage strategy to use for persisting sessions.
-  ///
-  /// Defaults to [WebSessionPersistence.cookie].
-  WebSessionPersistence? sessionPersistence;
-
-  /// [Web Only] Store global context and user context in local storage to
-  /// preserve them along the user navigation.
-  ///
-  /// Defaults to false.
-  bool? storeContextAcrossPages;
-
-  /// [Web Only] Whether to preserve sessions across subdomains of the same site.
-  ///
-  /// Defaults to false.
-  bool? trackSessionsAcrossSubdomains;
-
-  /// [Web Only] Whether to use a secure session cookie. This disables RUM
-  /// events sent on insecure (non-HTTPS) connections.
-  ///
-  /// Defaults to false.
-  bool? useSecureSessionCookie;
-
-  /// [Web Only] Use a partitioned secure cross-site session cookie. This allows
-  /// the RUM Browser SDK to run when the site is loaded from another one
-  /// (iframe). Implies useSecureSessionCookie.
-  ///
-  /// Defaults to false.
-  bool? usePartitionedCrossSiteSessionCookie;
 
   /// Sets the current version number of the application.
   ///
@@ -275,10 +237,6 @@ class MotadataConfiguration {
     this.batchProcessingLevel,
     this.version,
     this.flavor,
-    this.sessionPersistence,
-    this.trackSessionsAcrossSubdomains,
-    this.useSecureSessionCookie,
-    this.usePartitionedCrossSiteSessionCookie,
     List<String>? firstPartyHosts,
     this.firstPartyHostsWithTracingHeaders = const {},
     this.rumConfiguration,
