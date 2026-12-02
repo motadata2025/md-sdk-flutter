@@ -116,8 +116,9 @@ void main() {
 }
 ```
 
-> **No `site` needed:** with `customEndpoint` set, the site is never used for routing. Leave the default
-> `MotadataSite.us1` — it is simply ignored.
+> **`site` is required by the constructor — pass it and ignore it.** `MotadataConfiguration` requires a
+> `site`, so it must be present (the app won't compile without it). But with `customEndpoint` set, the site
+> is **never used for routing** — all data goes to your endpoint. Pass `MotadataSite.us1` and move on.
 >
 > **Session sampling:** `sessionSamplingRate: 100.0` sends every session. It's all‑or‑nothing per session —
 > a sampled‑out session sends **no** events.
