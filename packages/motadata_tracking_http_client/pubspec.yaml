@@ -22,9 +22,3 @@ dev_dependencies:
     path: ../motadata_common_test
   flutter_lints: ^2.0.1
   mocktail: ^0.2.0
-
-# Until motadata_flutter_plugin is published to pub.dev, resolve it from the
-# local monorepo so CI (build/test) and local development work from source.
-dependency_overrides:
-  motadata_flutter_plugin:
-    path: ../motadata_flutter_plugin
