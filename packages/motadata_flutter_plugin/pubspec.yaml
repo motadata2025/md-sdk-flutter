@@ -1,6 +1,6 @@
 name: motadata_flutter_plugin
 description: Flutter bindings for the Motadata Mobile RUM SDK (Android).
-version: 1.0.0
+version: 1.0.1
 repository: https://github.com/motadata2025/md-sdk-flutter
 homepage: https://www.motadata.com
 

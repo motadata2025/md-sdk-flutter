@@ -124,6 +124,10 @@ class MotadataConfiguration {
 
   /// The [MotadataSite] to send information to. This site must match the site
   /// used to generate your client token.
+  ///
+  /// Defaults to [MotadataSite.us1]. When a custom endpoint is configured (see
+  /// [MotadataRumConfiguration.customEndpoint]) the site is not used for
+  /// routing, so the default can be left as-is.
   MotadataSite site;
 
   /// The service name for this application
@@ -229,7 +233,7 @@ class MotadataConfiguration {
   MotadataConfiguration({
     required this.clientToken,
     required this.env,
-    required this.site,
+    this.site = MotadataSite.us1,
     this.nativeCrashReportEnabled = false,
     this.service,
     this.uploadFrequency,
