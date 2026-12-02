@@ -1,23 +1,23 @@
 name: motadata-publish
 
 # Publishes the shipping packages to pub.dev via pub.dev's OFFICIAL reusable
-# workflow (dart-lang/setup-dart/.github/workflows/publish.yml). That workflow
+# workflow (dart-lang/setup-dart/.github/workflows/publish.yml@v1). That workflow
 # mints the GitHub OIDC token for trusted publishing (the piece a hand-rolled
 # `flutter pub publish` step does NOT do — it falls back to interactive OAuth and
-# hangs in CI), installs Flutter for validation, and expands the `{package}`
-# placeholder from the triggering `<package>-v<version>` tag.
+# hangs in CI) and installs Flutter for validation (use-flutter).
 #
-#   REAL PUBLISH  = push a package-scoped git tag. `{package}` expands from the
-#                   tag and packages/<package> is published to pub.dev via OIDC.
-#                   pub.dev accepts it because the OIDC ref matches the tag
-#                   pattern configured on the package's Admin page.
+# NOTE: the @v1 reusable workflow does NOT support the `{package}` placeholder
+# (that is only on newer revisions), so the `resolve` job below derives the
+# literal `packages/<package>` directory from the `<package>-v<version>` tag and
+# passes it in.
+#
+#   REAL PUBLISH  = push a package-scoped git tag -> resolve dir -> publish via OIDC.
 #                   Tag format (MANDATORY):
 #                     motadata_flutter_plugin-v<version>         e.g. motadata_flutter_plugin-v1.0.1
 #                     motadata_tracking_http_client-v<version>   e.g. motadata_tracking_http_client-v1.0.0
 #                   pub.dev tag pattern per package: "<package>-v{{version}}".
 #
-#   DRY RUN       = workflow_dispatch -> test-run (builds + verifies the archive,
-#                   NO publish, NO OIDC). Safe to run any time from a branch.
+#   DRY RUN       = workflow_dispatch -> test-run (build + verify archive, NO publish).
 
 on:
   push:
@@ -35,15 +35,30 @@ on:
           - motadata_tracking_http_client
 
 jobs:
-  # Real publish on a package-scoped tag. `{package}` expands from the tag ref
-  # (e.g. motadata_flutter_plugin-v1.0.1 -> packages/motadata_flutter_plugin).
+  # Derive packages/<package> from the triggering <package>-v<version> tag.
+  resolve:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    outputs:
+      dir: ${{ steps.r.outputs.dir }}
+    steps:
+      - id: r
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          pkg="${REF_NAME%-v*}"          # strip trailing -v<version>
+          echo "dir=packages/$pkg" >> "$GITHUB_OUTPUT"
+          echo "Resolved tag '$REF_NAME' -> packages/$pkg"
+
+  # Real publish on a package-scoped tag, via pub.dev OIDC trusted publishing.
   publish:
+    needs: resolve
     if: ${{ github.event_name == 'push' }}
     permissions:
       id-token: write   # required for pub.dev OIDC trusted publishing
     uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
     with:
-      working-directory: packages/{package}
+      working-directory: ${{ needs.resolve.outputs.dir }}
       use-flutter: true
 
   # Dry-run validation on manual dispatch: build + verify the archive, no publish.
