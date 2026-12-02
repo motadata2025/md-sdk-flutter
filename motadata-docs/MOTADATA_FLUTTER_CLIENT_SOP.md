@@ -207,6 +207,57 @@ Following this SOP exactly, these RUM event types flow — no extra app code bey
 
 ---
 
+## When automatic isn't enough — manual API
+
+**Always prefer the generic hooks above (S‑2/S‑3).** They cover the common cases with no per‑screen or
+per‑widget code. Reach for the manual API **only** for the blind spots below — it is additive, so you keep the
+generic hooks and add manual calls just where needed. Everything is on `MotadataSdk.instance.rum`.
+
+| Generic hook | Blind spot (won't fire automatically) | Manual fallback |
+|---|---|---|
+| `MotadataNavigationObserver` (views) | Screens that change **without a `Navigator` route** — `BottomNavigationBar`/tabs swapping bodies, `PageView`, `IndexedStack`, custom routers; also **unnamed** routes → blank view names | `rum.startView(key, name)` / `rum.stopView(key)` in the screen's lifecycle |
+| `RumUserActionDetector` (actions) | **Custom widgets** it can't recognize, **non‑tap** gestures (swipe/drag), and **business events** that aren't UI taps ("checkout succeeded") | `customGestureDetector` to name custom widgets, **or** `rum.addAction(RumActionType.tap, name)` / `rum.startAction` + `rum.stopAction` |
+| `..enableHttpTracking()` (resources) | Traffic **not** over `dart:io` `HttpClient` — WebSockets, gRPC, native/platform HTTP libs | `rum.startResource(key, RumHttpMethod.get, url)` / `rum.stopResource(key, statusCode, RumResourceType.native)` |
+| `MotadataSdk.runApp` (errors) | **Handled/caught** errors (try/catch) are intentionally **not** reported — only *uncaught* ones are | `rum.addError(error, RumErrorSource.source, stackTrace: st)` |
+
+```dart
+final rum = MotadataSdk.instance.rum;
+
+// Manual VIEW — e.g. a tab/page that isn't a pushed route:
+rum?.startView('cart-tab', 'Cart');   // when it becomes visible
+rum?.stopView('cart-tab');            // when it leaves
+
+// Manual ACTION — a business event or unrecognized gesture:
+rum?.addAction(RumActionType.tap, 'checkout_completed');
+
+// Manual ERROR — report a HANDLED (caught) error:
+try {
+  risky();
+} catch (e, st) {
+  rum?.addError(e, RumErrorSource.source, stackTrace: st);
+}
+
+// Manual RESOURCE — a non-HttpClient call (e.g. WebSocket/gRPC):
+rum?.startResource('ws-1', RumHttpMethod.get, 'wss://host/stream');
+rum?.stopResource('ws-1', 101, RumResourceType.native);
+```
+
+> **Naming custom tap targets without manual calls:** pass `customGestureDetector` to `RumUserActionDetector`
+> (S‑3) to give your own widgets a readable action name while keeping automatic detection:
+> ```dart
+> RumUserActionDetector(
+>   rum: MotadataSdk.instance.rum,
+>   customGestureDetector: (widget) =>
+>       widget is MyButton ? const RumGestureDetectorInfo('MyButton') : null,
+>   child: MaterialApp(/* ... */),
+> )
+> ```
+
+All types are `Rum*` (`RumActionType`, `RumErrorSource`, `RumResourceType`, `RumHttpMethod`,
+`RumGestureDetectorInfo`) — exported from `motadata_flutter_plugin`.
+
+---
+
 ## Verify
 Run the app on an Android device/emulator, then exercise it (open screens, tap buttons, make network calls).
 ```
