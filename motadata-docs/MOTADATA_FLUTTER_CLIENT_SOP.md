@@ -5,7 +5,7 @@ Motadata custom endpoint (HTTP or HTTPS). Three steps: **S‑1 Install → S‑2
 `runApp`) → S‑3 Auto view & action tracking**.
 
 > This is the **canonical client SOP**. Packages (distributed via **pub.dev**; `pub add` pulls the latest):
-> - `motadata_flutter_plugin` — the core RUM SDK (current **`1.0.0`**)
+> - `motadata_flutter_plugin` — the core RUM SDK (current **`1.0.1`**)
 > - `motadata_tracking_http_client` — automatic **resource** (network) tracking for `dart:io` / `http` / `dio` (current **`1.0.0`**)
 
 > **What the SDK includes** (all **automatic — no extra app code** beyond the snippets below):
@@ -21,7 +21,7 @@ nothing by hand.
 
 | Component | Supported | Notes |
 |---|---|---|
-| `motadata_flutter_plugin` (core RUM) | **1.0.0** | pub.dev; `pub add` pulls the latest |
+| `motadata_flutter_plugin` (core RUM) | **1.0.1** | pub.dev; `pub add` pulls the latest |
 | `motadata_tracking_http_client` (resource tracking) | **1.0.0** | pub.dev; needed **only** for automatic network `resource` events |
 | **Flutter** | **`>=3.27.0`** | SDK environment constraint |
 | **Dart** | **`>=3.6.0`** | SDK environment constraint |
@@ -89,7 +89,6 @@ void main() {
   final configuration = MotadataConfiguration(
     clientToken: '<MOTADATA_CLIENT_TOKEN>',   // → becomes the md-api-key on the wire
     env: '<ENVIRONMENT_NAME>',                // e.g. 'prod', 'staging', 'dev'
-    site: MotadataSite.us1,                   // ignored when customEndpoint is set (see note)
     service: '<your-app-service-name>',       // optional; e.g. 'my-flutter-app'
     nativeCrashReportEnabled: true,           // native (Android/JVM) crashes → error events
     // firstPartyHosts: ['api.your-backend.com'], // optional: distributed tracing on your hosts
@@ -116,9 +115,8 @@ void main() {
 }
 ```
 
-> **`site` is required by the constructor — pass it and ignore it.** `MotadataConfiguration` requires a
-> `site`, so it must be present (the app won't compile without it). But with `customEndpoint` set, the site
-> is **never used for routing** — all data goes to your endpoint. Pass `MotadataSite.us1` and move on.
+> **No `site` needed:** `site` defaults to `MotadataSite.us1` and, with `customEndpoint` set, is never used
+> for routing — all data goes to your endpoint. So it's omitted here entirely.
 >
 > **Session sampling:** `sessionSamplingRate: 100.0` sends every session. It's all‑or‑nothing per session —
 > a sampled‑out session sends **no** events.
